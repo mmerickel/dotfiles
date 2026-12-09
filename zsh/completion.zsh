@@ -25,11 +25,17 @@ unsetopt MENU_COMPLETE      # Do not autoselect the first completion entry.
 unsetopt FLOW_CONTROL       # Disable start/stop characters in shell editor.
 unsetopt CASE_GLOB          # Glob case-insensitively, like the matcher-list below.
 
-# GNU ls takes its colors from dircolors; the completion list uses the same.
+# File type colors. The completion list reads LS_COLORS on every OS. GNU ls
+# also reads LS_COLORS, from dircolors where it exists. BSD ls (macOS)
+# reads LSCOLORS instead, so the fallback below is the same colors spelled
+# for LS_COLORS: keep the two in step.
+#   LSCOLORS order: di ln so pi ex bd cd su sg tw ow, fg+bg letter pairs,
+#   a-h = black red green yellow blue magenta cyan white, x = default.
+export LSCOLORS='gxfxcxdxbxegedabagacad'
 if [[ -z $LS_COLORS ]] && (( $+commands[dircolors] )); then
   eval "$(dircolors --sh $HOME/.dir_colors(N))"
 fi
-export LS_COLORS=${LS_COLORS:-'di=34:ln=35:so=32:pi=33:ex=31:bd=36;01:cd=33;01:su=31;40;07:sg=36;40;07:tw=32;40;07:ow=33;40;07:'}
+export LS_COLORS=${LS_COLORS:-'di=36:ln=35:so=32:pi=33:ex=31:bd=34;46:cd=34;43:su=30;41:sg=30;46:tw=30;42:ow=30;43'}
 
 # Rebuild the dump at most once a day; zlogin compiles it in the background.
 autoload -Uz compinit
