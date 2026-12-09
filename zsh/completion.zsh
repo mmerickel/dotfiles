@@ -1,5 +1,5 @@
 #
-# Completion, from prezto's completion module.
+# Completion.
 #
 # zshrc adds its own fpath entries before sourcing this, since compinit
 # here reads fpath once.
@@ -9,21 +9,9 @@
 
 fpath=(${0:A:h}/external/zsh-completions/src $fpath)
 
-# Homebrew's curl ships a newer completion than zsh's.
-if [[ -n $HOMEBREW_PREFIX ]]; then
-  fpath=($HOMEBREW_PREFIX/opt/curl/share/zsh/site-functions(/N) $fpath)
-fi
-
-setopt COMPLETE_IN_WORD     # Complete from both ends of a word.
-setopt ALWAYS_TO_END        # Move cursor to the end of a completed word.
-setopt PATH_DIRS            # Perform path search even on command names with slashes.
-setopt AUTO_MENU            # Show completion menu on a successive tab press.
-setopt AUTO_LIST            # Automatically list choices on ambiguous completion.
-setopt AUTO_PARAM_SLASH     # If completed parameter is a directory, add a trailing slash.
-setopt EXTENDED_GLOB        # Needed for file modification glob modifiers with compinit.
-unsetopt MENU_COMPLETE      # Do not autoselect the first completion entry.
-unsetopt FLOW_CONTROL       # Disable start/stop characters in shell editor.
-unsetopt CASE_GLOB          # Glob case-insensitively, like the matcher-list below.
+setopt COMPLETE_IN_WORD     # Complete from the cursor, not only the end of the word.
+setopt ALWAYS_TO_END        # Move the cursor to the end of a completed word.
+setopt PATH_DIRS            # Complete commands with slashes (bin/foo) from $PATH.
 
 # File type colors. The completion list reads LS_COLORS on every OS. GNU ls
 # also reads LS_COLORS, from dircolors where it exists. BSD ls (macOS)
@@ -37,106 +25,69 @@ if [[ -z $LS_COLORS ]] && (( $+commands[dircolors] )); then
 fi
 export LS_COLORS=${LS_COLORS:-'di=36:ln=35:so=32:pi=33:ex=31:bd=34;46:cd=34;43:su=30;41:sg=30;46:tw=30;42:ow=30;43'}
 
-# Rebuild the dump at most once a day; zlogin compiles it in the background.
+# -i skips completion dirs that compaudit finds insecure instead of asking.
+# zlogin compiles the dump in the background.
 autoload -Uz compinit
-() {
-  local dump="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
-  if [[ $dump(#qNmh-20) ]]; then
-    compinit -C -d "$dump"
-  else
-    mkdir -p "$dump:h"
-    compinit -i -d "$dump"
-    touch "$dump"
-  fi
-}
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+compinit -i -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
 
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
+
+# Look: a selectable menu, colored like ls, grouped under yellow headers.
+zstyle ':completion:*' menu select
 zstyle ':completion:*:default' list-colors ${(s.:.)LS_COLORS}
-zstyle ':completion:*:default' list-prompt '%S%M matches%s'
-zstyle ':completion::complete:*' use-cache on
-zstyle ':completion::complete:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format ' %F{yellow}-- %d --%f'
+zstyle ':completion:*:corrections' format ' %F{green}-- %d (errors: %e) --%f'
+zstyle ':completion:*:warnings' format ' %F{red}-- no matches found --%f'
 
-# Case-insensitive, then partial-word and substring completion.
+# Matching: case-insensitive, then partial words (f-b -> foo-bar), then
+# substrings.
 zstyle ':completion:*' matcher-list 'm:{[:lower:]}={[:upper:]}' 'm:{[:upper:]}={[:lower:]}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 
-# Group matches and describe each group.
-zstyle ':completion:*:*:*:*:*' menu select
-zstyle ':completion:*:matches' group 'yes'
-zstyle ':completion:*:options' description 'yes'
-zstyle ':completion:*:options' auto-description '%d'
-zstyle ':completion:*:corrections' format ' %F{green}-- %d (errors: %e) --%f'
-zstyle ':completion:*:descriptions' format ' %F{yellow}-- %d --%f'
-zstyle ':completion:*:messages' format ' %F{purple} -- %d --%f'
-zstyle ':completion:*:warnings' format ' %F{red}-- no matches found --%f'
-zstyle ':completion:*' format ' %F{yellow}-- %d --%f'
-zstyle ':completion:*' group-name ''
-zstyle ':completion:*' verbose yes
-
-# Fuzzy match, allowing one error per three characters typed.
+# Complete globs typed in the word, and tolerate typos: one error per three
+# characters typed, up to seven.
 zstyle ':completion:*' completer _complete _match _approximate
 zstyle ':completion:*:match:*' original only
-zstyle ':completion:*:approximate:*' max-errors 1 numeric
 zstyle -e ':completion:*:approximate:*' max-errors 'reply=($((($#PREFIX+$#SUFFIX)/3>7?7:($#PREFIX+$#SUFFIX)/3))numeric)'
 
-# Don't complete unavailable commands.
-zstyle ':completion:*:functions' ignored-patterns '(_*|pre(cmd|exec))'
-
-# Array completion element sorting.
-zstyle ':completion:*:*:-subscript-:*' tag-order indexes parameters
-
-# Directories
-zstyle ':completion:*:*:cd:*' tag-order local-directories directory-stack path-directories
-zstyle ':completion:*:*:cd:*:directory-stack' menu yes select
-zstyle ':completion:*:-tilde-:*' group-order 'named-directories' 'path-directories' 'users' 'expand'
-zstyle ':completion:*' squeeze-slashes true
-
-# History
-zstyle ':completion:*:history-words' stop yes
-zstyle ':completion:*:history-words' remove-all-dups yes
-zstyle ':completion:*:history-words' list false
-zstyle ':completion:*:history-words' menu yes
-
-# Environment variables
-zstyle ':completion::*:(-command-|export):*' fake-parameters ${${${_comps[(I)-value-*]#*,}%%,*}:#-*-}
-
-# Hosts from known_hosts, /etc/hosts and ~/.ssh/config.
-zstyle -e ':completion:*:hosts' hosts 'reply=(
-  ${=${=${=${${(f)"$(cat {/etc/ssh/ssh_,~/.ssh/}known_hosts(|2)(N) 2> /dev/null)"}%%[#| ]*}//\]:[0-9]*/ }//,/ }//\[/ }
-  ${=${(f)"$(cat /etc/hosts(|)(N) <<(ypcat hosts 2> /dev/null))"}%%(\#)*}
-  ${=${${${${(@M)${(f)"$(cat ~/.ssh/config 2> /dev/null)"}:#Host *}#Host }:#*\**}:#*\?*}}
-)'
-
-# Don't complete uninteresting users.
-zstyle ':completion:*:*:*:users' ignored-patterns \
-  adm amanda apache avahi beaglidx bin cacti canna clamav daemon \
-  dbus distcache dovecot fax ftp games gdm gkrellmd gopher \
-  hacluster haldaemon halt hsqldb ident junkbust ldap lp mail \
-  mailman mailnull mldonkey mysql nagios \
-  named netdump news nfsnobody nobody nscd ntp nut nx openvpn \
-  operator pcap postfix postgres privoxy pulse pvm quagga radvd \
-  rpc rpcuser rpm shutdown squid sshd sync uucp vcsa xfs '_*'
-
-# ... unless we really want to.
-zstyle '*' single-ignored show
-
-# Ignore multiple entries.
+# Don't offer a file already on the line again.
 zstyle ':completion:*:(rm|kill|diff):*' ignore-line other
-zstyle ':completion:*:rm:*' file-patterns '*:all-files'
 
-# Kill
+# kill: always list my own processes, and insert the pid.
 zstyle ':completion:*:*:*:*:processes' command 'ps -u $LOGNAME -o pid,user,command -w'
-zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#) ([0-9a-z-]#)*=01;36=0=01'
-zstyle ':completion:*:*:kill:*' menu yes select
 zstyle ':completion:*:*:kill:*' force-list always
 zstyle ':completion:*:*:kill:*' insert-ids single
 
-# Man
-zstyle ':completion:*:manuals' separate-sections true
-zstyle ':completion:*:manuals.(^1*)' insert-sections true
+# Hosts (ssh, scp, rsync, ...): the Host names in ~/.ssh/config, skipping
+# patterns, and the names in known_hosts, skipping hashed entries. zsh's
+# own list leaves the config hosts out until a letter is typed.
+function _completion_hosts {
+  local line host
+  reply=()
+  if [[ -r ~/.ssh/config ]]; then
+    for line in "${(@f)$(<~/.ssh/config)}"; do
+      [[ $line == [[:space:]]#[Hh]ost[[:space:]]* ]] || continue
+      for host in ${=line#*[Hh]ost}; do
+        [[ $host == *[*?!]* ]] || reply+=($host)
+      done
+    done
+  fi
+  if [[ -r ~/.ssh/known_hosts ]]; then
+    for line in "${(@f)$(<~/.ssh/known_hosts)}"; do
+      [[ -z $line || $line == ('#'|'|')* ]] && continue
+      # "name,ip key..." or "[name]:port key..."
+      for host in ${(s:,:)line%% *}; do
+        host=${host#\[}
+        reply+=(${host%%\]*})
+      done
+    done
+  fi
+}
+zstyle -e ':completion:*:hosts' hosts '_completion_hosts'
 
-# SSH/SCP/RSYNC
-zstyle ':completion:*:(ssh|scp|rsync):*' tag-order 'hosts:-host:host hosts:-domain:domain hosts:-ipaddr:ip\ address *'
-zstyle ':completion:*:(scp|rsync):*' group-order users files all-files hosts-domain hosts-host hosts-ipaddr
-zstyle ':completion:*:ssh:*' group-order users hosts-domain hosts-host users hosts-ipaddr
-zstyle ':completion:*:(ssh|scp|rsync):*:hosts-host' ignored-patterns '*(.|:)*' loopback ip6-loopback localhost ip6-localhost broadcasthost
-zstyle ':completion:*:(ssh|scp|rsync):*:hosts-domain' ignored-patterns '<->.<->.<->.<->' '^[-[:alnum:]]##(.[-[:alnum:]]##)##' '*@*'
-zstyle ':completion:*:(ssh|scp|rsync):*:hosts-ipaddr' ignored-patterns '^(<->.<->.<->.<->|(|::)([[:xdigit:].]##:(#c,2))##(|%*))' '127.0.0.<->' '255.255.255.255' '::1' 'fe80::*'
+# Leave system accounts out of user completion (ssh user@, ~user): macOS
+# names them with a leading underscore, the rest are Debian's defaults.
+zstyle ':completion:*:*:*:users' ignored-patterns '_*' backup bin daemon games irc list lp mail man \
+  messagebus news nobody proxy sync sys 'systemd-*' uucp www-data

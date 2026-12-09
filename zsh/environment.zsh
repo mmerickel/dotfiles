@@ -16,6 +16,7 @@ unsetopt MAIL_WARNING       # Don't warn that a mail file has been accessed.
 setopt CORRECT              # Offer to correct a mistyped command name.
 
 # Free ^S and ^Q from terminal flow control so zle can bind them.
+unsetopt FLOW_CONTROL
 [[ -r ${TTY:-} && -w ${TTY:-} && $+commands[stty] == 1 ]] && stty -ixon <$TTY >$TTY
 
 # Jobs
