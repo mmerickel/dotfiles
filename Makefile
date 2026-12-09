@@ -15,8 +15,8 @@ submodules:
 zsh: submodules $(XDG_CONFIG_HOME)
 	$(LN) $(DOTFILES)/zshenv $(HOME)/.zshenv
 	$(LN) $(DOTFILES)/zprofile $(HOME)/.zprofile
-	$(LN) $(DOTFILES)/zprezto $(HOME)/.zprezto
-	$(LN) $(DOTFILES)/zpreztorc $(HOME)/.zpreztorc
+	@# links left over from prezto
+	rm -f $(HOME)/.zprezto $(HOME)/.zpreztorc
 	$(LN) $(DOTFILES)/zshrc $(HOME)/.zshrc
 	$(LN) $(DOTFILES)/aliasrc $(HOME)/.aliasrc
 	$(LN) $(DOTFILES)/zlogin $(HOME)/.zlogin
